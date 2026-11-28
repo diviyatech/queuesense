@@ -4,7 +4,7 @@ const supabaseClient = window.supabase.createClient(
   "sb_publishable_UFp2QNvBXuyTTK41h_UMzQ__BneGC70"
 );
 
-const places = [
+let places = [
   {
     id: 1,
     name: "City General Hospital",
@@ -255,6 +255,30 @@ reportForm.addEventListener("submit", event => {
   totalReports += 1;
 
   renderPlaces();
+  
+async function loadPlacesFromDatabase() {
+  const { data, error } = await supabaseClient
+    .from("places")
+    .select("*")
+    .order("id", { ascending: true });
+
+  if (error) {
+    console.error("Places loading failed:", error.message);
+    return;
+  }
+
+  places = data.map(place => ({
+    id: place.id,
+    name: place.name,
+    category: place.category,
+    location: place.location,
+    crowd: "Low",
+    wait: 0
+  }));
+
+  updateDashboard();
+}
+
   updateDashboard();
 
   document.getElementById("formMessage").textContent =
@@ -286,4 +310,5 @@ function showToast(message) {
 renderPlaces();
 updateDashboard();
 populateReportPlaces();
+loadPlacesFromDatabase();
 
