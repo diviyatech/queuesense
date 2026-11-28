@@ -257,27 +257,52 @@ reportForm.addEventListener("submit", event => {
   renderPlaces();
   
 async function loadPlacesFromDatabase() {
-  const { data, error } = await supabaseClient
-    .from("places")
-    .select("*")
-    .order("id", { ascending: true });
+  const { data: placesData, error: placesError } =
+    await supabaseClient
+      .from("places")
+      .select("*")
+      .order("id", { ascending: true });
 
-  if (error) {
-    console.error("Places loading failed:", error.message);
+  if (placesError) {
+    console.error(placesError.message);
     return;
   }
 
-  places = data.map(place => ({
-    id: place.id,
-    name: place.name,
-    category: place.category,
-    location: place.location,
-    crowd: "Low",
-    wait: 0
-  }));
+  const { data: reportsData, error: reportsError } =
+    await supabaseClient
+      .from("crowd_reports")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+  if (reportsError) {
+    console.error(reportsError.message);
+    return;
+  }
+
+  const latestReports = {};
+
+  reportsData.forEach(report => {
+    if (!latestReports[report.place_id]) {
+      latestReports[report.place_id] = report;
+    }
+  });
+
+  places = placesData.map(place => {
+    const report = latestReports[place.id];
+
+    return {
+      id: place.id,
+      name: place.name,
+      category: place.category,
+      location: place.location,
+      crowd: report ? report.crowd_level : "Low",
+      wait: report ? report.waiting_minutes : 0
+    };
+  });
 
   updateDashboard();
 }
+
 
   updateDashboard();
 
