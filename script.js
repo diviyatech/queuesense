@@ -224,7 +224,7 @@ categoryFilter.addEventListener("change", renderPlaces);
 
 crowdFilter.addEventListener("change", renderPlaces);
 
-reportForm.addEventListener("submit", event => {
+reportForm.addEventListener("submit", async event => {
   event.preventDefault();
 
   const selectedPlace = places.find(
@@ -247,64 +247,26 @@ reportForm.addEventListener("submit", event => {
     return;
   }
 
-  selectedPlace.crowd = selectedCrowd;
-  selectedPlace.wait = selectedWait;
-  selectedPlace.reports += 1;
-  selectedPlace.updated = "Just now";
+  const { error } = await supabaseClient
+    .from("crowd_reports")
+    .insert([
+      {
+        place_id: selectedPlace.id,
+        crowd_level: selectedCrowd,
+        waiting_minutes: selectedWait
+      }
+    ]);
+
+  if (error) {
+    console.error("Report submission failed:", error.message);
+    alert("Report could not be saved. Please try again.");
+    return;
+  }
 
   totalReports += 1;
 
+  await loadPlacesFromDatabase();
   renderPlaces();
-  
-async function loadPlacesFromDatabase() {
-  const { data: placesData, error: placesError } =
-    await supabaseClient
-      .from("places")
-      .select("*")
-      .order("id", { ascending: true });
-
-  if (placesError) {
-    console.error(placesError.message);
-    return;
-  }
-
-  const { data: reportsData, error: reportsError } =
-    await supabaseClient
-      .from("crowd_reports")
-      .select("*")
-      .order("created_at", { ascending: false });
-
-  if (reportsError) {
-    console.error(reportsError.message);
-    return;
-  }
-
-  const latestReports = {};
-
-  reportsData.forEach(report => {
-    if (!latestReports[report.place_id]) {
-      latestReports[report.place_id] = report;
-    }
-  });
-
-  places = placesData.map(place => {
-    const report = latestReports[place.id];
-
-    return {
-      id: place.id,
-      name: place.name,
-      category: place.category,
-      location: place.location,
-      crowd: report ? report.crowd_level : "Low",
-      wait: report ? report.waiting_minutes : 0
-    };
-  });
-
-  updateDashboard();
-}
-
-
-  updateDashboard();
 
   document.getElementById("formMessage").textContent =
     "Your crowd report was submitted successfully!";
@@ -315,6 +277,7 @@ async function loadPlacesFromDatabase() {
 
   setTimeout(closeModal, 1300);
 });
+
 
 let toastTimer;
 
